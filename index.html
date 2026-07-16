@@ -1,511 +1,332 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Parallax — VR Field Recorder</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<style>
-  :root{
-    --bg:#0B0F14;
-    --panel:#101720;
-    --panel-2:#161F2A;
-    --line:#26313D;
-    --accent:#4FD1C5;
-    --accent-dim:#2C6B66;
-    --signal:#FFB454;
-    --danger:#FF6B6B;
-    --text:#E8EDF2;
-    --muted:#7C8A98;
-    --safe-t:env(safe-area-inset-top,0px);
-    --safe-b:env(safe-area-inset-bottom,0px);
-  }
-  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
-  html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;overflow:hidden;}
-  #app{position:fixed;inset:0;display:flex;flex-direction:column;}
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Immersive Space - VR Spatial Recorder</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body, html {
+            width: 100%;
+            height: 100%;
+            background-color: #000;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            color: #fff;
+            overflow: hidden;
+        }
 
-  .mono{font-family:'JetBrains Mono',monospace;}
-  .display{font-family:'Space Grotesk',sans-serif;}
+        /* Stereoscopic Side-by-Side Container */
+        .stereo-container {
+            display: flex;
+            width: 100vw;
+            height: 100vh;
+        }
 
-  /* ---------- top bar ---------- */
-  .topbar{
-    position:relative;z-index:20;
-    display:flex;align-items:center;justify-content:space-between;
-    padding:calc(12px + var(--safe-t)) 16px 12px;
-    background:linear-gradient(180deg,rgba(0,0,0,.55),transparent);
-  }
-  .brand{font-family:'Space Grotesk',sans-serif;font-weight:700;letter-spacing:.14em;font-size:14px;color:var(--accent);}
-  .gps-readout{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text);opacity:.9;letter-spacing:.02em;}
-  .icon-btn{
-    font-family:'Space Grotesk',sans-serif;font-size:11px;letter-spacing:.08em;font-weight:700;
-    background:rgba(22,31,42,.75);border:1px solid var(--line);color:var(--text);
-    padding:8px 12px;border-radius:100px;cursor:pointer;
-  }
-  .icon-btn:active{background:var(--panel-2);}
+        /* Each Eye Viewport */
+        .eye-view {
+            width: 50vw;
+            height: 100vh;
+            position: relative;
+            overflow: hidden;
+            border-right: 1px solid #111;
+        }
 
-  /* ---------- screens ---------- */
-  .screen{position:absolute;inset:0;display:none;flex-direction:column;}
-  .screen.active{display:flex;}
+        /* Force camera video to fill the eye viewport */
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(1); /* Adjust if front camera mirroring is preferred */
+        }
 
-  /* ---------- capture screen ---------- */
-  #captureView{background:#000;}
-  #stereoCanvas{width:100%;height:100%;display:block;object-fit:cover;}
-  #sourceVideo{display:none;}
-  .center-divider{
-    position:absolute;top:0;bottom:0;left:50%;width:1px;
-    background:linear-gradient(180deg,transparent,rgba(79,209,197,.35),transparent);
-    pointer-events:none;z-index:5;
-  }
-  .permission-overlay{
-    position:absolute;inset:0;z-index:15;display:flex;align-items:center;justify-content:center;
-    flex-direction:column;gap:14px;text-align:center;padding:40px;
-    background:radial-gradient(circle at 50% 40%, #101720 0%, #05080B 100%);
-  }
-  .permission-overlay .lens{
-    width:56px;height:56px;border:2px solid var(--accent);border-radius:50%;
-    display:flex;align-items:center;justify-content:center;
-  }
-  .permission-overlay .lens::after{content:'';width:22px;height:22px;border-radius:50%;background:var(--accent);opacity:.5;}
-  .perm-text{font-size:13px;color:var(--muted);max-width:280px;line-height:1.5;}
-  .perm-btn{
-    margin-top:6px;background:var(--accent);color:#04201D;border:none;font-family:'Space Grotesk',sans-serif;
-    font-weight:700;font-size:13px;letter-spacing:.04em;padding:12px 22px;border-radius:100px;cursor:pointer;
-  }
+        /* UI Overlays inside the VR view */
+        .hud {
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.65);
+            padding: 12px 20px;
+            border-radius: 30px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            pointer-events: none;
+            width: 80%;
+            max-width: 300px;
+        }
 
-  .voice-caption{
-    position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:12;
-    font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent);
-    background:rgba(10,14,18,.7);border:1px solid var(--accent-dim);padding:6px 12px;border-radius:8px;
-    opacity:0;transition:opacity .25s ease;pointer-events:none;max-width:80%;text-align:center;
-  }
-  .voice-caption.show{opacity:1;}
+        .status {
+            font-size: 14px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 4px;
+            color: #00e676;
+        }
 
-  .controls{
-    position:absolute;left:0;right:0;bottom:0;z-index:20;
-    display:flex;align-items:center;justify-content:center;gap:26px;
-    padding:18px 20px calc(20px + var(--safe-b));
-    background:linear-gradient(0deg,rgba(0,0,0,.65),transparent);
-  }
-  .hint{
-    position:absolute;bottom:100%;left:0;right:0;text-align:center;
-    font-size:11px;color:var(--muted);margin-bottom:10px;letter-spacing:.02em;
-  }
-  .record-btn{
-    width:74px;height:74px;border-radius:50%;border:3px solid #fff;background:transparent;
-    display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;
-  }
-  .record-dot{width:56px;height:56px;border-radius:50%;background:var(--danger);transition:all .2s ease;}
-  .record-btn.recording .record-dot{width:26px;height:26px;border-radius:8px;}
-  .mic-btn{
-    width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:var(--panel);
-    color:var(--muted);font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;
-  }
-  .mic-btn.active{color:var(--signal);border-color:var(--signal);box-shadow:0 0 0 4px rgba(255,180,84,.15);}
-  .mic-btn.unsupported{opacity:.3;pointer-events:none;}
+        .gps-data {
+            font-size: 11px;
+            color: #ccc;
+            font-family: monospace;
+        }
 
-  /* ---------- review screen ---------- */
-  #reviewView{background:#000;justify-content:flex-start;}
-  #reviewVideo{width:100%;flex:1;object-fit:contain;background:#000;}
-  .review-meta{
-    padding:14px 20px;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted);
-    background:var(--panel);border-top:1px solid var(--line);line-height:1.7;
-  }
-  .review-meta b{color:var(--text);}
-  .review-actions{
-    display:flex;gap:12px;padding:14px 20px calc(16px + var(--safe-b));background:var(--panel);
-  }
-  .review-actions button{
-    flex:1;padding:14px;border-radius:12px;border:none;font-family:'Space Grotesk',sans-serif;
-    font-weight:700;font-size:14px;letter-spacing:.03em;cursor:pointer;
-  }
-  #publishBtn{background:var(--accent);color:#04201D;}
-  #discardBtn{background:transparent;color:var(--danger);border:1px solid rgba(255,107,107,.4) !important;}
+        .recording .status {
+            color: #ff1744;
+            animation: pulse 1s infinite;
+        }
 
-  /* ---------- feed screen ---------- */
-  #feedView{background:var(--bg);}
-  .feed-header{
-    display:flex;align-items:center;justify-content:space-between;
-    padding:calc(16px + var(--safe-t)) 20px 12px;border-bottom:1px solid var(--line);
-  }
-  .feed-header h2{font-family:'Space Grotesk',sans-serif;font-size:18px;margin:0;letter-spacing:.02em;}
-  .feed-header button{
-    background:var(--accent);color:#04201D;border:none;font-family:'Space Grotesk',sans-serif;
-    font-weight:700;font-size:12px;padding:9px 14px;border-radius:100px;cursor:pointer;
-  }
-  .feed-list{flex:1;overflow-y:auto;padding:16px 16px calc(16px + var(--safe-b));display:flex;flex-direction:column;gap:16px;}
-  .feed-empty{margin:auto;text-align:center;color:var(--muted);font-size:13px;padding:40px;}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;}
-  .card video{width:100%;display:block;background:#000;max-height:280px;object-fit:cover;}
-  .card-meta{padding:12px 14px;display:flex;flex-direction:column;gap:6px;}
-  .card-row{display:flex;align-items:center;justify-content:space-between;font-size:12px;}
-  .card-time{font-family:'Space Grotesk',sans-serif;font-weight:700;color:var(--text);font-size:13px;}
-  .card-coords{font-family:'JetBrains Mono',monospace;color:var(--muted);font-size:11px;}
-  .card-link{color:var(--accent);text-decoration:none;font-family:'JetBrains Mono',monospace;font-size:11px;}
-  .badge{
-    font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--signal);border:1px solid rgba(255,180,84,.4);
-    padding:2px 8px;border-radius:100px;letter-spacing:.05em;
-  }
-</style>
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.4; }
+            100% { opacity: 1; }
+        }
+
+        /* Quick setup instructions overlay before initialization */
+        #start-overlay {
+            position: absolute;
+            z-index: 10;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(10, 10, 10, 0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 20px;
+        }
+
+        button {
+            background: #fff;
+            color: #000;
+            border: none;
+            padding: 15px 40px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 30px;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: transform 0.2s;
+        }
+        button:hover {
+            transform: scale(1.05);
+        }
+    </style>
 </head>
 <body>
-<div id="app">
 
-  <header class="topbar">
-    <div class="brand">PARALLAX</div>
-    <div class="gps-readout mono" id="gpsReadout">LOCATING…</div>
-    <button class="icon-btn" id="feedToggle">FEED</button>
-  </header>
-
-  <!-- CAPTURE -->
-  <main id="captureView" class="screen active">
-    <video id="sourceVideo" playsinline muted autoplay></video>
-    <canvas id="stereoCanvas"></canvas>
-    <div class="center-divider"></div>
-
-    <div class="permission-overlay" id="permOverlay">
-      <div class="lens"></div>
-      <div class="perm-text" id="permText">Parallax needs your camera, microphone, and location to record a geotagged stereo view.</div>
-      <button class="perm-btn" id="permBtn">Enable camera</button>
+    <div id="start-overlay">
+        <h1>Spatial Experience Recorder</h1>
+        <p style="color: #aaa; margin-top: 10px; max-width: 400px;">
+            Say commands clearly: <br>
+            <strong>"record"</strong> • <strong>"stop"</strong> • <strong>"publish"</strong> • <strong>"view"</strong>
+        </p>
+        <button id="start-btn">Initialize System</button>
     </div>
 
-    <div class="voice-caption mono" id="voiceCaption"></div>
+    <div class="stereo-container">
+        <div class="eye-view" id="left-eye">
+            <video id="video-left" autoplay playsinline muted></video>
+            <div class="hud" id="hud-left">
+                <div class="status" id="status-left">System Ready</div>
+                <div class="gps-data" id="gps-left">GPS: Lat: -- , Lon: --</div>
+            </div>
+        </div>
 
-    <div class="controls">
-      <div class="hint">Say "record", "stop", "publish", or "view" — or use the buttons</div>
-      <button class="mic-btn" id="micBtn" title="Toggle voice commands">🎙</button>
-      <button class="record-btn" id="recordBtn" title="Record"><span class="record-dot"></span></button>
-      <div style="width:46px"></div>
+        <div class="eye-view" id="right-eye">
+            <video id="video-right" autoplay playsinline muted></video>
+            <div class="hud" id="hud-right">
+                <div class="status" id="status-right">System Ready</div>
+                <div class="gps-data" id="gps-right">GPS: Lat: -- , Lon: --</div>
+            </div>
+        </div>
     </div>
-  </main>
 
-  <!-- REVIEW -->
-  <section id="reviewView" class="screen">
-    <video id="reviewVideo" playsinline controls></video>
-    <div class="review-meta mono" id="reviewMeta"></div>
-    <div class="review-actions">
-      <button id="discardBtn">Discard</button>
-      <button id="publishBtn">Publish</button>
-    </div>
-  </section>
+    <script>
+        const startBtn = document.getElementById('start-btn');
+        const startOverlay = document.getElementById('start-overlay');
+        
+        const videoLeft = document.getElementById('video-left');
+        const videoRight = document.getElementById('video-right');
+        
+        const huds = [document.getElementById('left-eye'), document.getElementById('right-eye')];
+        const statusFields = [document.getElementById('status-left'), document.getElementById('status-right')];
+        const gpsFields = [document.getElementById('gps-left'), document.getElementById('gps-right')];
 
-  <!-- FEED -->
-  <section id="feedView" class="screen">
-    <div class="feed-header">
-      <h2>Transmissions</h2>
-      <button id="backToCapture">New recording</button>
-    </div>
-    <div class="feed-list" id="feedList"></div>
-    <div class="feed-empty" id="feedEmpty">No transmissions yet. Record something and say "publish".</div>
-  </section>
-
-</div>
-
-<script>
-(() => {
-  // ---------- state ----------
-  let mediaStream = null, canvasStream = null, recorder = null, chunks = [];
-  let recording = false, recordStart = 0;
-  let currentPosition = null;
-  let lastRecording = null;
-  const feed = [];
-  let state = 'capture'; // capture | review | feed
-  let listening = false, recognition = null;
-
-  // ---------- elements ----------
-  const video = document.getElementById('sourceVideo');
-  const canvas = document.getElementById('stereoCanvas');
-  const ctx = canvas.getContext('2d');
-  const gpsReadout = document.getElementById('gpsReadout');
-  const permOverlay = document.getElementById('permOverlay');
-  const permText = document.getElementById('permText');
-  const permBtn = document.getElementById('permBtn');
-  const micBtn = document.getElementById('micBtn');
-  const recordBtn = document.getElementById('recordBtn');
-  const voiceCaption = document.getElementById('voiceCaption');
-  const feedToggle = document.getElementById('feedToggle');
-  const backToCapture = document.getElementById('backToCapture');
-  const reviewVideo = document.getElementById('reviewVideo');
-  const reviewMeta = document.getElementById('reviewMeta');
-  const publishBtn = document.getElementById('publishBtn');
-  const discardBtn = document.getElementById('discardBtn');
-  const feedList = document.getElementById('feedList');
-  const feedEmpty = document.getElementById('feedEmpty');
-  const screens = {
-    capture: document.getElementById('captureView'),
-    review: document.getElementById('reviewView'),
-    feed: document.getElementById('feedView'),
-  };
-
-  // ---------- view switching ----------
-  function setState(next){
-    state = next;
-    Object.entries(screens).forEach(([k, el]) => el.classList.toggle('active', k === next));
-  }
-
-  // ---------- geolocation ----------
-  function setupGeo(){
-    if(!('geolocation' in navigator)){
-      gpsReadout.textContent = 'GPS UNAVAILABLE';
-      return;
-    }
-    navigator.geolocation.watchPosition(
-      pos => {
-        currentPosition = {
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude,
-          accuracy: pos.coords.accuracy
+        let mediaRecorder = null;
+        let recordedChunks = [];
+        let currentStream = null;
+        
+        // Data package to hold video blobs alongside targeted telemetry spatial positions
+        let experienceDataPackage = {
+            videoBlob: null,
+            routeCoordinates: [] 
         };
-        gpsReadout.textContent = formatCoords(currentPosition);
-      },
-      () => { gpsReadout.textContent = 'GPS DENIED'; },
-      { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 }
-    );
-  }
-  function formatCoords(p){
-    if(!p) return 'NO FIX';
-    return `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)} ±${Math.round(p.accuracy)}m`;
-  }
 
-  // ---------- camera ----------
-  async function setupCamera(){
-    try{
-      mediaStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
-        audio: true
-      });
-      video.srcObject = mediaStream;
-      await video.play();
-      permOverlay.style.display = 'none';
-      resizeCanvas();
-      canvasStream = canvas.captureStream(30);
-      requestAnimationFrame(drawFrame);
-      setupGeo();
-      setupVoice();
-    }catch(err){
-      permText.textContent = 'Camera/mic access was blocked or unavailable: ' + err.message;
-      permBtn.textContent = 'Try again';
-    }
-  }
-  permBtn.addEventListener('click', setupCamera);
+        let gpsWatchId = null;
 
-  function resizeCanvas(){
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = window.innerWidth * dpr;
-    canvas.height = window.innerHeight * dpr;
-  }
-  window.addEventListener('resize', resizeCanvas);
+        startBtn.addEventListener('click', () => {
+            startOverlay.style.display = 'none';
+            initCamera();
+            initGPS();
+            initVoiceCommands();
+        });
 
-  // ---------- stereo render loop ----------
-  function drawCover(source, dx, dy, dw, dh){
-    const sw = source.videoWidth, sh = source.videoHeight;
-    if(!sw || !sh) return;
-    const sourceRatio = sw / sh, destRatio = dw / dh;
-    let cropW, cropH, cropX, cropY;
-    if(sourceRatio > destRatio){
-      cropH = sh; cropW = sh * destRatio; cropX = (sw - cropW) / 2; cropY = 0;
-    } else {
-      cropW = sw; cropH = sw / destRatio; cropX = 0; cropY = (sh - cropH) / 2;
-    }
-    ctx.drawImage(source, cropX, cropY, cropW, cropH, dx, dy, dw, dh);
-  }
+        // 1. Initialize Camera (Assigning single stream to dual video inputs)
+        async function initCamera() {
+            try {
+                const constraints = {
+                    video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
+                    audio: true
+                };
+                const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                currentStream = stream;
+                
+                // Route stream to both layout elements
+                videoLeft.srcObject = stream;
+                // Creating a secondary stream object references the same source but isolates tracks cleanly
+                videoRight.srcObject = new MediaStream(stream.getVideoTracks());
+                
+                updateStatus("System Live");
+            } catch (err) {
+                console.error("Camera access error:", err);
+                updateStatus("Camera Error");
+            }
+        }
 
-  function drawReticle(x, y, w, h){
-    const m = 18, l = 20;
-    ctx.strokeStyle = 'rgba(79,209,197,0.55)';
-    ctx.lineWidth = 2;
-    const corners = [
-      [x+m, y+m, l, 0, 0, l],
-      [x+w-m, y+m, -l, 0, 0, l],
-      [x+m, y+h-m, l, 0, 0, -l],
-      [x+w-m, y+h-m, -l, 0, 0, -l],
-    ];
-    corners.forEach(([cx, cy, dx1, dy1, dx2, dy2]) => {
-      ctx.beginPath();
-      ctx.moveTo(cx + dx1, cy + dy1); ctx.lineTo(cx, cy); ctx.lineTo(cx + dx2, cy + dy2);
-      ctx.stroke();
-    });
-  }
+        // 2. Track real-time GPS coordinates
+        function initGPS() {
+            if ("geolocation" in navigator) {
+                gpsWatchId = navigator.geolocation.watchPosition((position) => {
+                    const lat = position.coords.latitude.toFixed(6);
+                    const lon = position.coords.longitude.toFixed(6);
+                    
+                    const text = `GPS: Lat: ${lat}, Lon: ${lon}`;
+                    gpsFields.forEach(el => el.textContent = text);
 
-  function drawHUD(){
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const pad = 14 * dpr, barH = 26 * dpr;
-    ctx.fillStyle = 'rgba(5,8,11,0.55)';
-    ctx.fillRect(0, canvas.height - barH, canvas.width, barH);
-    ctx.fillStyle = recording ? '#FFB454' : '#7C8A98';
-    ctx.font = `${12*dpr}px 'JetBrains Mono', monospace`;
-    ctx.textBaseline = 'middle';
-    const timeStr = new Date().toLocaleTimeString();
-    const coordStr = formatCoords(currentPosition);
-    const label = recording ? `● REC  ${elapsed()}   ${coordStr}   ${timeStr}` : `${coordStr}   ${timeStr}`;
-    ctx.fillText(label, pad, canvas.height - barH/2);
-  }
-  function elapsed(){
-    const s = Math.floor((Date.now() - recordStart)/1000);
-    const m = String(Math.floor(s/60)).padStart(2,'0');
-    const ss = String(s%60).padStart(2,'0');
-    return `${m}:${ss}`;
-  }
+                    // Record coordinates over time if recording is active
+                    if (mediaRecorder && mediaRecorder.state === "recording") {
+                        experienceDataPackage.routeCoordinates.push({
+                            lat: position.coords.latitude,
+                            lon: position.coords.longitude,
+                            timestamp: Date.now()
+                        });
+                    }
+                }, (err) => {
+                    console.warn("GPS Tracking Error", err);
+                }, {
+                    enableHighAccuracy: true,
+                    maximumAge: 0
+                });
+            } else {
+                gpsFields.forEach(el => el.textContent = "GPS Not Supported");
+            }
+        }
 
-  function drawFrame(){
-    if(video.readyState >= 2){
-      const halfW = canvas.width / 2, H = canvas.height;
-      drawCover(video, 0, 0, halfW, H);
-      drawCover(video, halfW, 0, halfW, H);
-      drawReticle(0, 0, halfW, H);
-      drawReticle(halfW, 0, halfW, H);
-      drawHUD();
-    }
-    requestAnimationFrame(drawFrame);
-  }
+        // 3. Setup Native Web Speech API Voice Commands
+        function initVoiceCommands() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                updateStatus("Voice Init Failed");
+                return;
+            }
 
-  // ---------- recording ----------
-  function pickMime(){
-    const options = ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
-    return options.find(o => window.MediaRecorder && MediaRecorder.isTypeSupported(o));
-  }
+            const recognition = new SpeechRecognition();
+            recognition.continuous = true;
+            recognition.interimResults = false;
+            recognition.lang = 'en-US';
 
-  function startRecording(){
-    if(!canvasStream || recording) return;
-    chunks = [];
-    const audioTracks = mediaStream ? mediaStream.getAudioTracks() : [];
-    const combined = new MediaStream([...canvasStream.getVideoTracks(), ...audioTracks]);
-    const mime = pickMime();
-    recorder = new MediaRecorder(combined, mime ? { mimeType: mime } : undefined);
-    recorder.ondataavailable = e => { if(e.data.size > 0) chunks.push(e.data); };
-    recorder.onstop = onRecordingStop;
-    recorder.start();
-    recording = true;
-    recordStart = Date.now();
-    recordBtn.classList.add('recording');
-  }
+            recognition.onresult = (event) => {
+                const latestResultIdx = event.results.length - 1;
+                const transcript = event.results[latestResultIdx][0].transcript.trim().toLowerCase();
+                console.log(`Command detected: "${transcript}"`);
 
-  function stopRecording(){
-    if(!recording || !recorder) return;
-    recorder.stop();
-    recording = false;
-    recordBtn.classList.remove('recording');
-  }
+                if (transcript.includes('record')) {
+                    startRecording();
+                } else if (transcript.includes('stop')) {
+                    stopRecording();
+                } else if (transcript.includes('publish')) {
+                    publishExperience();
+                } else if (transcript.includes('view')) {
+                    viewExperiences();
+                }
+            };
 
-  function onRecordingStop(){
-    const blob = new Blob(chunks, { type: chunks[0]?.type || 'video/webm' });
-    const url = URL.createObjectURL(blob);
-    lastRecording = {
-      id: 'txm_' + Date.now(),
-      url, blob,
-      lat: currentPosition?.lat, lng: currentPosition?.lng, accuracy: currentPosition?.accuracy,
-      timestamp: new Date(),
-      duration: Math.round((Date.now() - recordStart) / 1000)
-    };
-    reviewVideo.src = url;
-    renderReviewMeta();
-    setState('review');
-  }
+            recognition.onerror = (e) => console.error("Speech structural error", e);
+            recognition.onend = () => recognition.start(); // Keep engine continuously polling commands
+            
+            recognition.start();
+        }
 
-  function renderReviewMeta(){
-    const r = lastRecording;
-    const coords = (r.lat != null) ? `${r.lat.toFixed(5)}, ${r.lng.toFixed(5)} (±${Math.round(r.accuracy)}m)` : 'no GPS fix';
-    reviewMeta.innerHTML = `<b>${r.duration}s</b> clip &nbsp;·&nbsp; ${r.timestamp.toLocaleString()}<br>${coords}`;
-  }
+        // --- Core App Function Actions triggered by Voice ---
 
-  recordBtn.addEventListener('click', () => recording ? stopRecording() : startRecording());
-  discardBtn.addEventListener('click', () => {
-    if(lastRecording) URL.revokeObjectURL(lastRecording.url);
-    lastRecording = null;
-    setState('capture');
-  });
-  publishBtn.addEventListener('click', publish);
+        function startRecording() {
+            if (mediaRecorder && mediaRecorder.state === "recording") return;
+            
+            recordedChunks = [];
+            experienceDataPackage.routeCoordinates = [];
+            
+            // Capture audio & video tracks via MediaStream recording engine
+            mediaRecorder = new MediaRecorder(currentStream, { mimeType: 'video/webm;codecs=vp9,opus' });
+            
+            mediaRecorder.ondataavailable = (e) => {
+                if (e.data.size > 0) recordedChunks.push(e.data);
+            };
 
-  function publish(){
-    if(state !== 'review' || !lastRecording) return;
-    feed.unshift(lastRecording);
-    lastRecording = null;
-    renderFeed();
-    setState('feed');
-  }
+            mediaRecorder.onstop = () => {
+                experienceDataPackage.videoBlob = new Blob(recordedChunks, { type: 'video/webm' });
+                updateStatus("Recording Saved");
+                huds.forEach(hud => hud.classList.remove('recording'));
+            };
 
-  // ---------- feed ----------
-  function renderFeed(){
-    feedEmpty.style.display = feed.length ? 'none' : 'block';
-    feedList.innerHTML = '';
-    feed.forEach(item => {
-      const hasGeo = item.lat != null;
-      const mapsUrl = hasGeo ? `https://www.google.com/maps?q=${item.lat},${item.lng}` : null;
-      const card = document.createElement('div');
-      card.className = 'card';
-      card.innerHTML = `
-        <video src="${item.url}" controls playsinline preload="metadata"></video>
-        <div class="card-meta">
-          <div class="card-row">
-            <span class="card-time">${item.timestamp.toLocaleString()}</span>
-            <span class="badge">${item.duration}s · STEREO</span>
-          </div>
-          <div class="card-row">
-            <span class="card-coords">${hasGeo ? formatCoords({lat:item.lat,lng:item.lng,accuracy:item.accuracy}) : 'no GPS fix'}</span>
-            ${hasGeo ? `<a class="card-link" href="${mapsUrl}" target="_blank" rel="noopener">Open in Maps ↗</a>` : ''}
-          </div>
-        </div>`;
-      feedList.appendChild(card);
-    });
-  }
+            mediaRecorder.start(1000); // chunk slices every 1 second
+            updateStatus("Recording...");
+            huds.forEach(hud => hud.classList.add('recording'));
+        }
 
-  feedToggle.addEventListener('click', () => setState('feed'));
-  backToCapture.addEventListener('click', () => setState('capture'));
+        function stopRecording() {
+            if (mediaRecorder && mediaRecorder.state === "recording") {
+                mediaRecorder.stop();
+            }
+        }
 
-  // ---------- voice commands ----------
-  function setupVoice(){
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if(!SR){
-      micBtn.classList.add('unsupported');
-      micBtn.title = 'Voice commands need Chrome on Android/desktop';
-      return;
-    }
-    recognition = new SR();
-    recognition.continuous = true;
-    recognition.interimResults = false;
-    recognition.lang = 'en-US';
-    recognition.onresult = e => {
-      const transcript = e.results[e.results.length - 1][0].transcript.trim().toLowerCase();
-      handleVoiceCommand(transcript);
-    };
-    recognition.onerror = () => {};
-    recognition.onend = () => { if(listening) recognition.start(); };
-  }
+        function publishExperience() {
+            if (!experienceDataPackage.videoBlob) {
+                alert("Nothing recorded to publish yet! Say 'record' first.");
+                return;
+            }
+            updateStatus("Publishing...");
+            
+            // Simulated upload process setup targeting your custom Social Media Endpoint
+            const formData = new FormData();
+            formData.append("video", experienceDataPackage.videoBlob, "experience.webm");
+            formData.append("telemetry", JSON.stringify(experienceDataPackage.routeCoordinates));
 
-  micBtn.addEventListener('click', () => {
-    if(!recognition) return;
-    listening = !listening;
-    micBtn.classList.toggle('active', listening);
-    if(listening) recognition.start(); else recognition.stop();
-  });
+            console.log("Publishing spatial data package context to cloud:", {
+                blobSize: experienceDataPackage.videoBlob.size,
+                dataPoints: experienceDataPackage.routeCoordinates.length,
+                points: experienceDataPackage.routeCoordinates
+            });
 
-  function handleVoiceCommand(t){
-    showCaption('"' + t + '"');
-    if(t.includes('stop')){
-      if(recording) stopRecording();
-    } else if(t.includes('publish')){
-      if(state === 'review') publish();
-    } else if(t.includes('record')){
-      if(state === 'capture' && !recording) startRecording();
-    } else if(t.includes('view') || t.includes('feed')){
-      setState('feed');
-    } else if(t.includes('back') || t.includes('capture')){
-      setState('capture');
-    }
-  }
+            setTimeout(() => {
+                updateStatus("Published Successfully!");
+                alert("Successfully published your spatial experience to the platform feed!");
+            }, 1500);
+        }
 
-  let captionTimer = null;
-  function showCaption(text){
-    voiceCaption.textContent = text;
-    voiceCaption.classList.add('show');
-    clearTimeout(captionTimer);
-    captionTimer = setTimeout(() => voiceCaption.classList.remove('show'), 2200);
-  }
+        function viewExperiences() {
+            updateStatus("Opening Feed");
+            alert("Redirecting to the global crowdsourced experience map feed...");
+            // E.g., window.location.href = "/feed";
+        }
 
-  // ---------- boot ----------
-  renderFeed();
-})();
-</script>
+        function updateStatus(msg) {
+            statusFields.forEach(el => el.textContent = msg);
+        }
+    </script>
 </body>
 </html>

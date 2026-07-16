@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Immersive Space - VR Spatial Recorder</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Spatial VR Social Recorder</title>
     <style>
         * {
             box-sizing: border-box;
@@ -14,84 +14,82 @@
             width: 100%;
             height: 100%;
             background-color: #000;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-family: sans-serif;
             color: #fff;
             overflow: hidden;
         }
 
-        /* Stereoscopic Side-by-Side Container */
-        .stereo-container {
+        /* Horizontal Split (Side-by-Side) Container */
+        .stereo-viewports {
             display: flex;
             width: 100vw;
             height: 100vh;
+            flex-direction: row; /* Arranges the eyes horizontally */
         }
 
-        /* Each Eye Viewport */
-        .eye-view {
+        /* 50% width for each eye viewport */
+        .eye-channel {
             width: 50vw;
             height: 100vh;
             position: relative;
             overflow: hidden;
-            border-right: 1px solid #111;
+            border-right: 1px solid rgba(255, 255, 255, 0.1);
         }
 
-        /* Force camera video to fill the eye viewport */
+        /* Scale video to fill exactly half the screen */
         video {
             width: 100%;
             height: 100%;
             object-fit: cover;
-            transform: scaleX(1); /* Adjust if front camera mirroring is preferred */
         }
 
-        /* UI Overlays inside the VR view */
-        .hud {
+        /* Heads Up Display (HUD) overlay visible inside the VR Box lenses */
+        .hud-overlay {
             position: absolute;
-            bottom: 40px;
+            bottom: 20%;
             left: 50%;
             transform: translateX(-50%);
-            background: rgba(0, 0, 0, 0.65);
-            padding: 12px 20px;
-            border-radius: 30px;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 10px 15px;
+            border-radius: 20px;
             text-align: center;
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.2);
+            width: 70%;
             pointer-events: none;
-            width: 80%;
-            max-width: 300px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
         }
 
-        .status {
+        .status-indicator {
             font-size: 14px;
             font-weight: bold;
             text-transform: uppercase;
-            letter-spacing: 1px;
-            margin-bottom: 4px;
-            color: #00e676;
+            color: #00ffcc;
+            margin-bottom: 5px;
         }
 
-        .gps-data {
+        .gps-display {
             font-size: 11px;
-            color: #ccc;
             font-family: monospace;
+            color: #dddddd;
         }
 
-        .recording .status {
-            color: #ff1744;
-            animation: pulse 1s infinite;
+        /* Visual cue for when voice command starts recording */
+        .recording-active .status-indicator {
+            color: #ff3333;
+            animation: blink 1s infinite;
         }
 
-        @keyframes pulse {
+        @keyframes blink {
             0% { opacity: 1; }
             50% { opacity: 0.4; }
             100% { opacity: 1; }
         }
 
-        /* Quick setup instructions overlay before initialization */
-        #start-overlay {
+        /* System Start Screen Overlay */
+        #activation-screen {
             position: absolute;
-            z-index: 10;
+            z-index: 999;
             top: 0; left: 0; width: 100vw; height: 100vh;
-            background: rgba(10, 10, 10, 0.95);
+            background: #111;
             display: flex;
             flex-direction: column;
             justify-content: center;
@@ -101,231 +99,219 @@
         }
 
         button {
-            background: #fff;
+            background: #00ffcc;
             color: #000;
             border: none;
-            padding: 15px 40px;
+            padding: 15px 35px;
             font-size: 16px;
             font-weight: bold;
-            border-radius: 30px;
+            border-radius: 25px;
             cursor: pointer;
-            margin-top: 20px;
-            transition: transform 0.2s;
-        }
-        button:hover {
-            transform: scale(1.05);
+            margin-top: 25px;
         }
     </style>
 </head>
 <body>
 
-    <div id="start-overlay">
-        <h1>Spatial Experience Recorder</h1>
-        <p style="color: #aaa; margin-top: 10px; max-width: 400px;">
-            Say commands clearly: <br>
-            <strong>"record"</strong> • <strong>"stop"</strong> • <strong>"publish"</strong> • <strong>"view"</strong>
+    <div id="activation-screen">
+        <h2>Spatial Experience VR Engine</h2>
+        <p style="color: #aaa; margin-top: 10px;">
+            Place into your VR box after activation.<br><br>
+            <strong>Voice Commands:</strong><br>
+            "record" • "stop" • "publish" • "view"
         </p>
-        <button id="start-btn">Initialize System</button>
+        <button id="btn-init">Start VR Mode</button>
     </div>
 
-    <div class="stereo-container">
-        <div class="eye-view" id="left-eye">
-            <video id="video-left" autoplay playsinline muted></video>
-            <div class="hud" id="hud-left">
-                <div class="status" id="status-left">System Ready</div>
-                <div class="gps-data" id="gps-left">GPS: Lat: -- , Lon: --</div>
+    <div class="stereo-viewports">
+        
+        <div class="eye-channel" id="viewport-left">
+            <video id="vid-left" autoplay playsinline muted></video>
+            <div class="hud-overlay">
+                <div class="status-indicator" id="status-left">Ready</div>
+                <div class="gps-display" id="gps-left">GPS: Lat --, Lon --</div>
             </div>
         </div>
 
-        <div class="eye-view" id="right-eye">
-            <video id="video-right" autoplay playsinline muted></video>
-            <div class="hud" id="hud-right">
-                <div class="status" id="status-right">System Ready</div>
-                <div class="gps-data" id="gps-right">GPS: Lat: -- , Lon: --</div>
+        <div class="eye-channel" id="viewport-right">
+            <video id="vid-right" autoplay playsinline muted></video>
+            <div class="hud-overlay">
+                <div class="status-indicator" id="status-right">Ready</div>
+                <div class="gps-display" id="gps-right">GPS: Lat --, Lon --</div>
             </div>
         </div>
+
     </div>
 
     <script>
-        const startBtn = document.getElementById('start-btn');
-        const startOverlay = document.getElementById('start-overlay');
+        const btnInit = document.getElementById('btn-init');
+        const activationScreen = document.getElementById('activation-screen');
         
-        const videoLeft = document.getElementById('video-left');
-        const videoRight = document.getElementById('video-right');
+        const vidLeft = document.getElementById('vid-left');
+        const vidRight = document.getElementById('vid-right');
         
-        const huds = [document.getElementById('left-eye'), document.getElementById('right-eye')];
-        const statusFields = [document.getElementById('status-left'), document.getElementById('status-right')];
-        const gpsFields = [document.getElementById('gps-left'), document.getElementById('gps-right')];
+        const viewports = [document.getElementById('viewport-left'), document.getElementById('viewport-right')];
+        const statusElements = [document.getElementById('status-left'), document.getElementById('status-right')];
+        const gpsElements = [document.getElementById('gps-left'), document.getElementById('gps-right')];
 
+        let liveStream = null;
         let mediaRecorder = null;
-        let recordedChunks = [];
-        let currentStream = null;
+        let videoDataChunks = [];
         
-        // Data package to hold video blobs alongside targeted telemetry spatial positions
-        let experienceDataPackage = {
+        // This object encapsulates the content ready to be sent to your social feed database
+        let telemetryDataPackage = {
             videoBlob: null,
-            routeCoordinates: [] 
+            geoPath: []
         };
 
-        let gpsWatchId = null;
-
-        startBtn.addEventListener('click', () => {
-            startOverlay.style.display = 'none';
-            initCamera();
-            initGPS();
-            initVoiceCommands();
+        btnInit.addEventListener('click', () => {
+            activationScreen.style.display = 'none';
+            startCamera();
+            startGPSLocationTracking();
+            startSpeechRecognition();
         });
 
-        // 1. Initialize Camera (Assigning single stream to dual video inputs)
-        async function initCamera() {
+        // 1. Grab camera stream and distribute to both eye nodes
+        async function startCamera() {
             try {
-                const constraints = {
+                const streamConfig = {
                     video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
                     audio: true
                 };
-                const stream = await navigator.mediaDevices.getUserMedia(constraints);
-                currentStream = stream;
+                liveStream = await navigator.mediaDevices.getUserMedia(streamConfig);
                 
-                // Route stream to both layout elements
-                videoLeft.srcObject = stream;
-                // Creating a secondary stream object references the same source but isolates tracks cleanly
-                videoRight.srcObject = new MediaStream(stream.getVideoTracks());
+                vidLeft.srcObject = liveStream;
+                // Clones the visual track layer safely to map to the alternate eye viewport
+                vidRight.srcObject = new MediaStream(liveStream.getVideoTracks());
                 
-                updateStatus("System Live");
-            } catch (err) {
-                console.error("Camera access error:", err);
-                updateStatus("Camera Error");
+                updateSystemStatus("VR Mode Live");
+            } catch (error) {
+                console.error("Camera access failed:", error);
+                updateSystemStatus("Camera Error");
             }
         }
 
-        // 2. Track real-time GPS coordinates
-        function initGPS() {
+        // 2. Continuous high-accuracy GPS tracking linked to time metrics
+        function startGPSLocationTracking() {
             if ("geolocation" in navigator) {
-                gpsWatchId = navigator.geolocation.watchPosition((position) => {
-                    const lat = position.coords.latitude.toFixed(6);
-                    const lon = position.coords.longitude.toFixed(6);
+                navigator.geolocation.watchPosition((position) => {
+                    const latCoord = position.coords.latitude.toFixed(6);
+                    const lonCoord = position.coords.longitude.toFixed(6);
                     
-                    const text = `GPS: Lat: ${lat}, Lon: ${lon}`;
-                    gpsFields.forEach(el => el.textContent = text);
+                    gpsElements.forEach(el => el.textContent = `GPS: ${latCoord}, ${lonCoord}`);
 
-                    // Record coordinates over time if recording is active
+                    // Cache coordinates dynamically on timeline matching while recording is flagged active
                     if (mediaRecorder && mediaRecorder.state === "recording") {
-                        experienceDataPackage.routeCoordinates.push({
-                            lat: position.coords.latitude,
-                            lon: position.coords.longitude,
+                        telemetryDataPackage.geoPath.push({
+                            latitude: position.coords.latitude,
+                            longitude: position.coords.longitude,
                             timestamp: Date.now()
                         });
                     }
-                }, (err) => {
-                    console.warn("GPS Tracking Error", err);
-                }, {
+                }, (err) => console.warn("GPS tracking fault:", err), {
                     enableHighAccuracy: true,
                     maximumAge: 0
                 });
             } else {
-                gpsFields.forEach(el => el.textContent = "GPS Not Supported");
+                gpsElements.forEach(el => el.textContent = "GPS Unavailable");
             }
         }
 
-        // 3. Setup Native Web Speech API Voice Commands
-        function initVoiceCommands() {
-            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-            if (!SpeechRecognition) {
-                updateStatus("Voice Init Failed");
+        // 3. Web Speech API engine mapping voice strings directly to system events
+        function startSpeechRecognition() {
+            const SpeechEngine = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechEngine) {
+                updateSystemStatus("Speech Not Supported");
                 return;
             }
 
-            const recognition = new SpeechRecognition();
-            recognition.continuous = true;
-            recognition.interimResults = false;
-            recognition.lang = 'en-US';
+            const listener = new SpeechEngine();
+            listener.continuous = true;
+            listener.interimResults = false;
+            listener.lang = 'en-US';
 
-            recognition.onresult = (event) => {
-                const latestResultIdx = event.results.length - 1;
-                const transcript = event.results[latestResultIdx][0].transcript.trim().toLowerCase();
-                console.log(`Command detected: "${transcript}"`);
+            listener.onresult = (event) => {
+                const phrase = event.results[event.results.length - 1][0].transcript.trim().toLowerCase();
+                console.log(`Voice Command Parsed: "${phrase}"`);
 
-                if (transcript.includes('record')) {
-                    startRecording();
-                } else if (transcript.includes('stop')) {
-                    stopRecording();
-                } else if (transcript.includes('publish')) {
-                    publishExperience();
-                } else if (transcript.includes('view')) {
-                    viewExperiences();
+                if (phrase.includes('record')) {
+                    executeRecord();
+                } else if (phrase.includes('stop')) {
+                    executeStop();
+                } else if (phrase.includes('publish')) {
+                    executePublish();
+                } else if (phrase.includes('view')) {
+                    executeView();
                 }
             };
 
-            recognition.onerror = (e) => console.error("Speech structural error", e);
-            recognition.onend = () => recognition.start(); // Keep engine continuously polling commands
-            
-            recognition.start();
+            listener.onerror = (err) => console.error("Speech parsing error:", err);
+            listener.onend = () => listener.start(); // Keep recording engine polling seamlessly 
+            listener.start();
         }
 
-        // --- Core App Function Actions triggered by Voice ---
+        // --- Trigger Functions mapping to User Requests ---
 
-        function startRecording() {
+        function executeRecord() {
             if (mediaRecorder && mediaRecorder.state === "recording") return;
-            
-            recordedChunks = [];
-            experienceDataPackage.routeCoordinates = [];
-            
-            // Capture audio & video tracks via MediaStream recording engine
-            mediaRecorder = new MediaRecorder(currentStream, { mimeType: 'video/webm;codecs=vp9,opus' });
+
+            videoDataChunks = [];
+            telemetryDataPackage.geoPath = [];
+
+            mediaRecorder = new MediaRecorder(liveStream, { mimeType: 'video/webm;codecs=vp9,opus' });
             
             mediaRecorder.ondataavailable = (e) => {
-                if (e.data.size > 0) recordedChunks.push(e.data);
+                if (e.data.size > 0) videoDataChunks.push(e.data);
             };
 
             mediaRecorder.onstop = () => {
-                experienceDataPackage.videoBlob = new Blob(recordedChunks, { type: 'video/webm' });
-                updateStatus("Recording Saved");
-                huds.forEach(hud => hud.classList.remove('recording'));
+                telemetryDataPackage.videoBlob = new Blob(videoDataChunks, { type: 'video/webm' });
+                updateSystemStatus("Capture Complete");
+                viewports.forEach(vp => vp.classList.remove('recording-active'));
             };
 
-            mediaRecorder.start(1000); // chunk slices every 1 second
-            updateStatus("Recording...");
-            huds.forEach(hud => hud.classList.add('recording'));
+            mediaRecorder.start(1000); // Package arrays in 1 second segments
+            updateSystemStatus("Recording...");
+            viewports.forEach(vp => vp.classList.add('recording-active'));
         }
 
-        function stopRecording() {
+        function executeStop() {
             if (mediaRecorder && mediaRecorder.state === "recording") {
                 mediaRecorder.stop();
             }
         }
 
-        function publishExperience() {
-            if (!experienceDataPackage.videoBlob) {
-                alert("Nothing recorded to publish yet! Say 'record' first.");
+        function executePublish() {
+            if (!telemetryDataPackage.videoBlob) {
+                alert("Capture data empty. Say 'record' first!");
                 return;
             }
-            updateStatus("Publishing...");
-            
-            // Simulated upload process setup targeting your custom Social Media Endpoint
-            const formData = new FormData();
-            formData.append("video", experienceDataPackage.videoBlob, "experience.webm");
-            formData.append("telemetry", JSON.stringify(experienceDataPackage.routeCoordinates));
+            updateSystemStatus("Uploading...");
 
-            console.log("Publishing spatial data package context to cloud:", {
-                blobSize: experienceDataPackage.videoBlob.size,
-                dataPoints: experienceDataPackage.routeCoordinates.length,
-                points: experienceDataPackage.routeCoordinates
+            // Ready to wrap inside standard FormData targeting your API server backend endpoints:
+            // const payload = new FormData();
+            // payload.append("experience_video", telemetryDataPackage.videoBlob);
+            // payload.append("spatial_map", JSON.stringify(telemetryDataPackage.geoPath));
+
+            console.log("Package payload array tracking data:", {
+                blobSizeBytes: telemetryDataPackage.videoBlob.size,
+                gpsTrackingPointsCount: telemetryDataPackage.geoPath.length,
+                points: telemetryDataPackage.geoPath
             });
 
             setTimeout(() => {
-                updateStatus("Published Successfully!");
-                alert("Successfully published your spatial experience to the platform feed!");
-            }, 1500);
+                updateSystemStatus("Published!");
+                alert("Experience published to your social stream network successfully!");
+            }, 1200);
         }
 
-        function viewExperiences() {
-            updateStatus("Opening Feed");
-            alert("Redirecting to the global crowdsourced experience map feed...");
-            // E.g., window.location.href = "/feed";
+        function executeView() {
+            updateSystemStatus("Loading Feed");
+            alert("Routing user profile context to your spatial social stream database network feed...");
         }
 
-        function updateStatus(msg) {
-            statusFields.forEach(el => el.textContent = msg);
+        function updateSystemStatus(txt) {
+            statusElements.forEach(el => el.textContent = txt);
         }
     </script>
 </body>
